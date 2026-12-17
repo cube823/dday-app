@@ -42,13 +42,26 @@ function subscribe(cb: () => void) {
 const readRaw = () => localStorage.getItem(KEY) ?? "";
 const noop = () => () => {};
 
+const MONEY = ["savings", "netMonthly", "expense", "annualGross", "postIncome"] as const;
+// 입력 중인 연도(0002-…)나 깨진 값은 날짜로 쓰지 않는다.
+const isDate = (d: unknown): d is string => typeof d === "string" && /^(19|20)\d{2}-\d{2}-\d{2}$/.test(d);
+
+// 저장된 값은 믿지 않는다: 깨진 칸은 기본값으로 돌려 화면이 멈추지 않게 한다.
 function parse(raw: string | null): Form {
   if (!raw) return DEFAULT;
+  let v: Record<string, unknown>;
   try {
-    return { ...DEFAULT, ...JSON.parse(raw) };
+    v = JSON.parse(raw);
   } catch {
     return DEFAULT;
   }
+  if (!v || typeof v !== "object") return DEFAULT;
+  const f = { ...DEFAULT };
+  for (const k of MONEY) if (typeof v[k] === "string") f[k] = v[k] as string;
+  if (typeof v.hireDate === "string") f.hireDate = v.hireDate; // 표시는 그대로, 계산은 isDate로 거른다
+  const t = Number(v.targetMonths);
+  if (Number.isInteger(t) && t >= 1 && t <= 120) f.targetMonths = t;
+  return f;
 }
 
 const won = (s: string) => Math.max(Number(s.replace(/[^\d]/g, "")) || 0, 0) * 10_000;
@@ -59,7 +72,7 @@ function toPlan(f: Form, today: string): Plan {
     netMonthly: won(f.netMonthly),
     expense: won(f.expense),
     annualGross: won(f.annualGross),
-    hireDate: f.hireDate || today,
+    hireDate: isDate(f.hireDate) ? f.hireDate : today,
     postIncome: won(f.postIncome),
     targetMonths: f.targetMonths,
   };
@@ -122,7 +135,7 @@ export default function Calculator() {
           {!result ? (
             <p className="sub">계산 중…</p>
           ) : (
-            <Result {...result} today={today!} hasHire={!!form.hireDate} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} />
+            <Result {...result} today={today!} hasHire={isDate(form.hireDate)} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} />
           )}
         </section>
       </div>
@@ -203,6 +216,20 @@ function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget }: Re
             {t}개월
           </button>
         ))}
+        <label className="custom">
+          <span className="sr-only">직접 입력 (개월)</span>
+          <input
+            className="chip mono"
+            inputMode="numeric"
+            placeholder="직접"
+            value={TARGETS.includes(target) ? "" : String(target)}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/[^\d]/g, ""));
+              if (n >= 1 && n <= 120) onTarget(n);
+            }}
+          />
+          개월
+        </label>
       </div>
 
       {endless ? null : rec ? (

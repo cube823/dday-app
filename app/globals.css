@@ -68,6 +68,9 @@ h1 { font-size: clamp(32px, 7vw, 56px); line-height: 1.15; margin: 28px 0 10px; 
 
 .targets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--mute); }
 .chip { background: var(--cell); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.custom { display: inline-flex; align-items: center; gap: 4px; }
+.custom input { width: 64px; text-align: center; cursor: text; outline: 0; }
+.custom input:focus { border-color: var(--amber); }
 .chip[aria-pressed="true"] { background: var(--amber); color: #15130c; border-color: var(--amber); font-weight: 700; }
 .chip:focus-visible, .cta:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
