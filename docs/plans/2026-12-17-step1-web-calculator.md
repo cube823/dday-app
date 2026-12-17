@@ -39,7 +39,7 @@
 
 추천 퇴사일:
 - k = 0..120개월: `date = addMonths(today, k)`, 자금 = `savings + k × (netMonthly − expense) + severance(hireDate, date)`.
-- 런웨이(자금) ≥ `targetMonths`인 첫 date. 없으면 `null`(사유: 저축이 0 이하 / 10년 안에 불가).
+- 런웨이(자금) ≥ `targetMonths`인 첫 date. 없으면 `null`(10년 안에 닿지 못함).
 
 ---
 
@@ -164,7 +164,7 @@ describe("recommendQuitDate", () => {
   it("이미 목표를 넘으면 오늘", () => {
     expect(recommendQuitDate({ ...base, savings: 30_000_000 }, "2026-01-10")?.date).toBe("2026-01-10");
   });
-  it("저축이 0 이하이고 부족하면 null", () => {
+  it("매달 적자라 10년 안에 못 닿으면 null", () => {
     expect(recommendQuitDate({ ...base, netMonthly: 2_000_000 }, "2026-01-10")).toBeNull();
   });
   it("근속 1년이 되는 달에 퇴직금으로 목표에 닿는다", () => {
