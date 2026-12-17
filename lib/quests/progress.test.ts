@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complete, levelFromXp, nextLevelAt, nextStreak, type Trip } from "./progress";
+import { complete, levelFromXp, nextLevelAt, nextStreak, parseTrip, switchPurpose, type Trip } from "./progress";
 import { CATALOG, PURPOSES } from "./catalog";
 
 describe("level", () => {
@@ -40,5 +40,36 @@ describe("catalog", () => {
     const ids = PURPOSES.flatMap((p) => CATALOG[p.id].map((q) => q.id));
     for (const p of PURPOSES) expect(CATALOG[p.id].length).toBeGreaterThanOrEqual(5);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("switchPurpose", () => {
+  const trip: Trip = {
+    quitDate: "2027-03-31", purpose: "job", done: {}, xp: 200, streak: 1, lastActive: "2027-01-10",
+    quests: [
+      { id: "job-resume", title: "이력서", difficulty: "normal", doneAt: "2027-01-10" },
+      { id: "job-mock", title: "모의 면접", difficulty: "normal", doneAt: null },
+      { id: "custom-1", title: "내 퀘스트", difficulty: "easy", doneAt: null },
+    ],
+  };
+  it("끝낸 퀘스트와 직접 만든 퀘스트는 남기고, 안 끝낸 추천만 새 목적으로 바꾼다", () => {
+    const t = switchPurpose(trip, "rest");
+    expect(t.purpose).toBe("rest");
+    expect(t.quests.map((q) => q.id)).toEqual(["job-resume", "custom-1", ...CATALOG.rest.map((q) => q.id)]);
+    expect(t.xp).toBe(200);
+  });
+});
+
+describe("parseTrip", () => {
+  it("깨진 값은 null", () => {
+    expect(parseTrip(null)).toBeNull();
+    expect(parseTrip("{oops")).toBeNull();
+    expect(parseTrip(JSON.stringify({ quitDate: "x" }))).toBeNull();
+  });
+  it("정상 값은 그대로, 빠진 칸은 기본값", () => {
+    const t = parseTrip(JSON.stringify({ quitDate: "2027-03-31", purpose: "rest" }));
+    expect(t?.quitDate).toBe("2027-03-31");
+    expect(t?.quests.length).toBe(CATALOG.rest.length);
+    expect(t?.xp).toBe(0);
   });
 });

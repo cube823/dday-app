@@ -63,3 +63,57 @@ export function newTrip(quitDate: string | null, today: string, purpose: Purpose
     lastActive: null,
   };
 }
+
+const isCatalog = (id: string) => Object.values(CATALOG).some((list) => list.some((q) => q.id === id));
+
+// 끝낸 퀘스트와 직접 만든 퀘스트는 남기고, 안 끝낸 추천 퀘스트만 새 목적의 추천으로 바꾼다.
+export function switchPurpose(trip: Trip, purpose: PurposeId): Trip {
+  const kept = trip.quests.filter((q) => q.doneAt || !isCatalog(q.id));
+  const keptIds = new Set(kept.map((q) => q.id));
+  return { ...trip, purpose, quests: [...kept, ...seedQuests(purpose).filter((q) => !keptIds.has(q.id))] };
+}
+
+export function addQuest(trip: Trip, id: string, title: string, difficulty: Difficulty): Trip {
+  return { ...trip, quests: [...trip.quests, { id, title, difficulty, doneAt: null }] };
+}
+
+export function toggleStep(trip: Trip, id: string, today: string): Trip {
+  const done = { ...trip.done };
+  if (done[id]) delete done[id];
+  else done[id] = today;
+  return { ...trip, done };
+}
+
+const DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
+const DIFFS = Object.keys(XP);
+
+// 저장된 값은 믿지 않는다: 퇴사일이 없거나 깨지면 null(새로 시작), 나머지 칸은 걸러서 기본값으로.
+export function parseTrip(raw: string | null): Trip | null {
+  if (!raw) return null;
+  let v: Record<string, unknown>;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== "object" || typeof v.quitDate !== "string" || !DATE.test(v.quitDate)) return null;
+  const purpose = (Object.keys(CATALOG) as PurposeId[]).find((p) => p === v.purpose) ?? "job";
+  const quests = Array.isArray(v.quests)
+    ? (v.quests as Quest[]).filter(
+        (q) => q && typeof q.id === "string" && typeof q.title === "string" && DIFFS.includes(q.difficulty),
+      ).map((q) => ({ ...q, doneAt: typeof q.doneAt === "string" ? q.doneAt : null }))
+    : seedQuests(purpose);
+  const done: Record<string, string> = {};
+  if (v.done && typeof v.done === "object")
+    for (const [k, d] of Object.entries(v.done)) if (typeof d === "string") done[k] = d;
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
+  return {
+    quitDate: v.quitDate,
+    purpose,
+    done,
+    quests,
+    xp: num(v.xp),
+    streak: num(v.streak),
+    lastActive: typeof v.lastActive === "string" && DATE.test(v.lastActive) ? v.lastActive : null,
+  };
+}
