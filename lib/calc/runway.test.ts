@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runwayMonths, recommendQuitDate, type Plan } from "./runway";
+import { fundsOn, runwayMonths, recommendQuitDate, type Plan } from "./runway";
 
 const base: Plan = {
   savings: 20_000_000, netMonthly: 4_000_000, expense: 2_000_000,
@@ -30,4 +30,13 @@ describe("recommendQuitDate", () => {
     expect(r?.date).toBe("2026-06-10");
     expect(r?.months).toBe(5);
   });
+});
+
+describe("fundsOn", () => {
+  it("그 날짜까지 다 채운 달 수만큼 저축하고, 그날 기준 퇴직금을 더한다", () => {
+    // 2026-01-10 → 2026-04-09: 2개월 채움(3/10까지), 4/10에 3개월
+    expect(fundsOn(base, "2026-01-10", "2026-04-09").saved).toBe(2 * 2_000_000);
+    expect(fundsOn(base, "2026-01-10", "2026-04-10").saved).toBe(3 * 2_000_000);
+  });
+  it("오늘이나 지난 날짜는 저축 0", () => expect(fundsOn(base, "2026-01-10", "2025-12-01").saved).toBe(0));
 });

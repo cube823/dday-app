@@ -1,91 +1,27 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
-import { todayISO } from "@/lib/calc/date";
+import { useMemo } from "react";
 import { dateKo, dDay, manwon, months } from "@/lib/calc/format";
 import { fundsAt, recommendQuitDate, runwayMonths, type Plan } from "@/lib/calc/runway";
+import { isDate, parseForm, toPlan, type Form } from "@/lib/form";
+import { useStored, useToday, write } from "@/lib/store";
+import { newTrip, parseTrip } from "@/lib/quests/progress";
+import { useRouter } from "next/navigation";
+import { Flip } from "./flip";
 
-// 화면 입력은 만원 단위 문자열로 두고, 계산할 때 원으로 바꾼다.
-type Form = {
-  savings: string;
-  netMonthly: string;
-  expense: string;
-  annualGross: string;
-  hireDate: string;
-  postIncome: string;
-  targetMonths: number;
-};
-
-const DEFAULT: Form = {
-  savings: "500",
-  netMonthly: "350",
-  expense: "200",
-  annualGross: "5500",
-  hireDate: "2023-03-02",
-  postIncome: "0",
-  targetMonths: 12,
-};
-
-const KEY = "dday:plan";
 const TARGETS = [6, 12, 18, 24];
 
-// localStorage를 외부 저장소로 읽는다. 서버 렌더에서는 null → 결과 대신 자리만 보인다.
-const listeners = new Set<() => void>();
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", cb);
-  };
-}
-const readRaw = () => localStorage.getItem(KEY) ?? "";
-const noop = () => () => {};
-
-const MONEY = ["savings", "netMonthly", "expense", "annualGross", "postIncome"] as const;
-// 입력 중인 연도(0002-…)나 깨진 값은 날짜로 쓰지 않는다.
-const isDate = (d: unknown): d is string => typeof d === "string" && /^(19|20)\d{2}-\d{2}-\d{2}$/.test(d);
-
-// 저장된 값은 믿지 않는다: 깨진 칸은 기본값으로 돌려 화면이 멈추지 않게 한다.
-function parse(raw: string | null): Form {
-  if (!raw) return DEFAULT;
-  let v: Record<string, unknown>;
-  try {
-    v = JSON.parse(raw);
-  } catch {
-    return DEFAULT;
-  }
-  if (!v || typeof v !== "object") return DEFAULT;
-  const f = { ...DEFAULT };
-  for (const k of MONEY) if (typeof v[k] === "string") f[k] = v[k] as string;
-  if (typeof v.hireDate === "string") f.hireDate = v.hireDate; // 표시는 그대로, 계산은 isDate로 거른다
-  const t = Number(v.targetMonths);
-  if (Number.isInteger(t) && t >= 1 && t <= 120) f.targetMonths = t;
-  return f;
-}
-
-const won = (s: string) => Math.max(Number(s.replace(/[^\d]/g, "")) || 0, 0) * 10_000;
-
-function toPlan(f: Form, today: string): Plan {
-  return {
-    savings: won(f.savings),
-    netMonthly: won(f.netMonthly),
-    expense: won(f.expense),
-    annualGross: won(f.annualGross),
-    hireDate: isDate(f.hireDate) ? f.hireDate : today,
-    postIncome: won(f.postIncome),
-    targetMonths: f.targetMonths,
-  };
-}
-
 export default function Calculator() {
-  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
-  const today = useSyncExternalStore(noop, () => todayISO(), () => null);
-  const form = useMemo(() => parse(raw), [raw]);
+  const form = useStored("dday:plan", parseForm);
+  const today = useToday();
 
-  const save = (patch: Partial<Form>) => {
-    localStorage.setItem(KEY, JSON.stringify({ ...form, ...patch }));
-    listeners.forEach((l) => l());
+  const save = (patch: Partial<Form>) => write("dday:plan", { ...form, ...patch });
+  const router = useRouter();
+  // 이미 계획이 있으면 퇴사일만 바꾸고 체크·퀘스트·XP는 그대로 둔다.
+  const plan = (date: string) => {
+    const trip = parseTrip(localStorage.getItem("dday:trip"));
+    write("dday:trip", trip ? { ...trip, quitDate: date } : newTrip(date, today ?? date));
+    router.push("/plan");
   };
 
   const result = useMemo(() => {
@@ -135,7 +71,7 @@ export default function Calculator() {
           {!result ? (
             <p className="sub">계산 중…</p>
           ) : (
-            <Result {...result} today={today!} hasHire={isDate(form.hireDate)} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} />
+            <Result {...result} today={today!} hasHire={isDate(form.hireDate)} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} onPlan={plan} />
           )}
         </section>
       </div>
@@ -163,18 +99,6 @@ function Money(props: { id: string; label: string; hint?: string; value: string;
   );
 }
 
-function Flip({ text }: { text: string }) {
-  return (
-    <span className="cells mono" aria-hidden="true">
-      {[...text].map((ch, i) => (
-        <span key={`${i}-${ch}`} className={ch === "." ? "cell dot" : "cell"} style={{ animationDelay: `${i * 40}ms` }}>
-          {ch}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 type ResultProps = {
   p: Plan;
   now: ReturnType<typeof fundsAt>;
@@ -184,9 +108,10 @@ type ResultProps = {
   hasHire: boolean;
   target: number;
   onTarget: (t: number) => void;
+  onPlan: (date: string) => void;
 };
 
-function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget }: ResultProps) {
+function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget, onPlan }: ResultProps) {
   const burn = p.expense - p.postIncome;
   const endless = burn <= 0;
 
@@ -282,8 +207,8 @@ function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget }: Re
         그만두면 원칙적으로 받을 수 없어 넣지 않았어요.
       </p>
 
-      <button className="cta" type="button" disabled>
-        이 날짜로 퇴사 계획 세우기 → 곧 열려요
+      <button className="cta" type="button" disabled={!rec && !endless} onClick={() => onPlan(rec?.date ?? today)}>
+        {rec || endless ? "이 날짜로 퇴사 계획 세우기 →" : "목표에 닿는 날짜가 없어요"}
       </button>
     </>
   );
