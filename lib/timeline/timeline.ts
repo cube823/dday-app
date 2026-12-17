@@ -7,9 +7,15 @@ export type Procedure = {
   /** 퇴사일(마지막 근무일) 기준 일수. 음수 = 퇴사 전 */
   offset: number;
   what: string;
+  /** 퇴사일 기준 일수 대신 쓰는 월 단위 규칙 */
+  rule?: Rule;
+  /** true면 법정 기한이 아니라 권장 시점 */
+  flex?: boolean;
   source?: { label: string; url: string };
   checked?: string;
 };
+
+export type Rule = "nextMonth15" | "nextMonthEnd";
 
 export type Urgency = "done" | "danger" | "urgent" | "warning" | "safe";
 
@@ -25,7 +31,21 @@ export function dueDate(quitDate: string, offset: number): string {
   const w = dow(d);
   if (w !== 0 && w !== 6) return d;
   if (offset < 0) return shift(d, w === 6 ? -1 : -2);
-  return shift(d, w === 6 ? 2 : 1);
+  return weekdayAfter(d);
+}
+
+const weekdayAfter = (d: string) => {
+  const w = dow(d);
+  return w === 6 ? shift(d, 2) : w === 0 ? shift(d, 1) : d;
+};
+
+// nextMonth15: 자격 상실일(퇴사 다음 날)이 속한 달의 다음 달 15일 (국민연금법 시행규칙 제7조·제41조)
+// nextMonthEnd: 퇴사한 달의 다음 달 말일 (소득세법 제143조, 퇴사한 달에 마지막 급여를 받는다고 본다)
+export function ruleDate(quitDate: string, rule: Rule): string {
+  const base = rule === "nextMonth15" ? shift(quitDate, 1) : quitDate;
+  const y = +base.slice(0, 4), m = +base.slice(5, 7); // m은 1~12, Date.UTC의 m = 다음 달
+  const d = rule === "nextMonth15" ? new Date(Date.UTC(y, m, 15)) : new Date(Date.UTC(y, m + 1, 0));
+  return weekdayAfter(d.toISOString().slice(0, 10));
 }
 
 // 이전 Electron 앱(src/utils/urgency.ts)의 4단계 기준을 그대로 쓴다.
@@ -43,7 +63,7 @@ const QUIT: Procedure = { id: "quit", title: "마지막 출근", offset: 0, what
 export function buildTimeline(quitDate: string, today: string, done: Record<string, string>, procedures: Procedure[]) {
   return [...procedures, QUIT]
     .map((p) => {
-      const due = dueDate(quitDate, p.offset);
+      const due = p.rule ? ruleDate(quitDate, p.rule) : dueDate(quitDate, p.offset);
       return { ...p, due, dDay: dDay(today, due), urgency: urgency(due, today, Boolean(done[p.id])) };
     })
     .sort((a, b) => a.due.localeCompare(b.due) || a.offset - b.offset);

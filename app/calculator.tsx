@@ -5,6 +5,9 @@ import { dateKo, dDay, manwon, months } from "@/lib/calc/format";
 import { fundsAt, recommendQuitDate, runwayMonths, type Plan } from "@/lib/calc/runway";
 import { isDate, parseForm, toPlan, type Form } from "@/lib/form";
 import { useStored, useToday, write } from "@/lib/store";
+import { newTrip, parseTrip } from "@/lib/quests/progress";
+import { useRouter } from "next/navigation";
+import { Flip } from "./flip";
 
 const TARGETS = [6, 12, 18, 24];
 
@@ -13,6 +16,13 @@ export default function Calculator() {
   const today = useToday();
 
   const save = (patch: Partial<Form>) => write("dday:plan", { ...form, ...patch });
+  const router = useRouter();
+  // 이미 계획이 있으면 퇴사일만 바꾸고 체크·퀘스트·XP는 그대로 둔다.
+  const plan = (date: string) => {
+    const trip = parseTrip(localStorage.getItem("dday:trip"));
+    write("dday:trip", trip ? { ...trip, quitDate: date } : newTrip(date, today ?? date));
+    router.push("/plan");
+  };
 
   const result = useMemo(() => {
     if (!today) return null;
@@ -61,7 +71,7 @@ export default function Calculator() {
           {!result ? (
             <p className="sub">계산 중…</p>
           ) : (
-            <Result {...result} today={today!} hasHire={isDate(form.hireDate)} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} />
+            <Result {...result} today={today!} hasHire={isDate(form.hireDate)} target={form.targetMonths} onTarget={(t) => save({ targetMonths: t })} onPlan={plan} />
           )}
         </section>
       </div>
@@ -89,18 +99,6 @@ function Money(props: { id: string; label: string; hint?: string; value: string;
   );
 }
 
-function Flip({ text }: { text: string }) {
-  return (
-    <span className="cells mono" aria-hidden="true">
-      {[...text].map((ch, i) => (
-        <span key={`${i}-${ch}`} className={ch === "." ? "cell dot" : "cell"} style={{ animationDelay: `${i * 40}ms` }}>
-          {ch}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 type ResultProps = {
   p: Plan;
   now: ReturnType<typeof fundsAt>;
@@ -110,9 +108,10 @@ type ResultProps = {
   hasHire: boolean;
   target: number;
   onTarget: (t: number) => void;
+  onPlan: (date: string) => void;
 };
 
-function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget }: ResultProps) {
+function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget, onPlan }: ResultProps) {
   const burn = p.expense - p.postIncome;
   const endless = burn <= 0;
 
@@ -208,8 +207,8 @@ function Result({ p, now, nowMonths, rec, today, hasHire, target, onTarget }: Re
         그만두면 원칙적으로 받을 수 없어 넣지 않았어요.
       </p>
 
-      <button className="cta" type="button" disabled>
-        이 날짜로 퇴사 계획 세우기 → 곧 열려요
+      <button className="cta" type="button" disabled={!rec && !endless} onClick={() => onPlan(rec?.date ?? today)}>
+        {rec || endless ? "이 날짜로 퇴사 계획 세우기 →" : "목표에 닿는 날짜가 없어요"}
       </button>
     </>
   );

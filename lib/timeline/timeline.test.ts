@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildTimeline, dueDate, urgency, type Procedure } from "./timeline";
+import { buildTimeline, dueDate, ruleDate, urgency, type Procedure } from "./timeline";
+import { PROCEDURES } from "./procedures";
 
 describe("dueDate", () => {
   it("평일이면 그대로", () => expect(dueDate("2027-03-31", -30)).toBe("2027-03-01"));
@@ -30,5 +31,22 @@ describe("buildTimeline", () => {
     expect(t[0].urgency).toBe("done");
     expect(t[1].due).toBe("2027-03-31");
     expect(t[2].dDay).toBe("D-44");
+  });
+});
+
+describe("월 단위 규칙", () => {
+  it("다음 달 15일: 3/31 퇴사 → 자격 상실 4/1 → 5/15(토) → 5/17(월)", () =>
+    expect(ruleDate("2027-03-31", "nextMonth15")).toBe("2027-05-17"));
+  it("다음 달 15일: 3/30 퇴사 → 3/31 → 4/15(목)", () => expect(ruleDate("2027-03-30", "nextMonth15")).toBe("2027-04-15"));
+  it("다음 달 말일: 3/31 퇴사 → 4/30(금)", () => expect(ruleDate("2027-03-31", "nextMonthEnd")).toBe("2027-04-30"));
+});
+
+describe("절차 데이터", () => {
+  it("모든 항목에 https 출처와 확인일, id 중복 없음", () => {
+    for (const p of PROCEDURES) {
+      expect(p.source?.url).toMatch(/^https:\/\//);
+      expect(p.checked).toBe("2026-12-17");
+    }
+    expect(new Set(PROCEDURES.map((p) => p.id)).size).toBe(PROCEDURES.length);
   });
 });
