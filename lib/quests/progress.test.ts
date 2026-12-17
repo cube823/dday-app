@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complete, levelFromXp, nextLevelAt, nextStreak, parseTrip, switchPurpose, type Trip } from "./progress";
+import { complete, levelFromXp, MAX_XP, nextLevelAt, nextStreak, parseTrip, shownStreak, switchPurpose, type Trip } from "./progress";
 import { CATALOG, PURPOSES } from "./catalog";
 
 describe("level", () => {
@@ -72,4 +72,25 @@ describe("parseTrip", () => {
     expect(t?.quests.length).toBe(CATALOG.rest.length);
     expect(t?.xp).toBe(0);
   });
+});
+
+describe("저장값 경계", () => {
+  it("없는 날짜(13월 45일)는 null", () => expect(parseTrip(JSON.stringify({ quitDate: "2027-13-45" }))).toBeNull());
+  it("XP가 터무니없이 크면 상한으로 자른다", () => {
+    const t = parseTrip(JSON.stringify({ quitDate: "2027-03-31", xp: 1e300 }));
+    expect(t?.xp).toBe(MAX_XP);
+    expect(levelFromXp(MAX_XP)).toBeGreaterThan(1);
+  });
+});
+
+describe("shownStreak", () => {
+  it("어제나 오늘 활동했으면 그대로", () => {
+    expect(shownStreak(3, "2027-01-09", "2027-01-10")).toBe(3);
+    expect(shownStreak(3, "2027-01-10", "2027-01-10")).toBe(3);
+  });
+  it("하루 넘게 비었으면 0", () => expect(shownStreak(3, "2027-01-07", "2027-01-10")).toBe(0));
+});
+
+describe("없는 날짜 더", () => {
+  it.each(["2027-02-31", "2027-00-10", "2027-04-31"])("%s는 null", (d) => expect(parseTrip(JSON.stringify({ quitDate: d }))).toBeNull());
 });

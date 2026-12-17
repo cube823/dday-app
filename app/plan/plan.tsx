@@ -14,6 +14,7 @@ import {
   newTrip,
   nextLevelAt,
   parseTrip,
+  shownStreak,
   switchPurpose,
   toggleStep,
   XP,
@@ -204,7 +205,7 @@ function Quests({ trip, today, save }: { trip: Trip; today: string; save: (t: Tr
           <span className="sub mono">{trip.xp} / {to} XP</span>
         </div>
         <div className="stat-side">
-          <span className="stat-big mono">{trip.streak}</span>
+          <span className="stat-big mono">{shownStreak(trip.streak, trip.lastActive, today)}</span>
           <span className="sub">일 연속</span>
         </div>
       </div>

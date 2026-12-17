@@ -38,6 +38,11 @@ export function nextStreak(streak: number, lastActive: string | null, today: str
   return 1;
 }
 
+/** 화면에 보일 연속 기록: 마지막 활동이 어제보다 오래됐으면 이미 끊긴 것이다. */
+export function shownStreak(streak: number, lastActive: string | null, today: string): number {
+  return lastActive && daysBetween(lastActive, today) <= 1 ? streak : 0;
+}
+
 export function complete(trip: Trip, id: string, today: string): Trip {
   const q = trip.quests.find((x) => x.id === id);
   if (!q || q.doneAt) return trip;
@@ -85,6 +90,14 @@ export function toggleStep(trip: Trip, id: string, today: string): Trip {
 }
 
 const DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
+// 형식뿐 아니라 실제로 있는 날짜인지(13월·45일 거부) 확인한다.
+const isRealDate = (d: unknown): d is string =>
+  typeof d === "string" &&
+  DATE.test(d) &&
+  !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
+  new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+// ponytail: 레벨 계산이 반복문이라 상한을 둔다. 1천만 XP ≈ 레벨 365, 실사용에선 닿지 않는다.
+export const MAX_XP = 10_000_000;
 const DIFFS = Object.keys(XP);
 
 // 저장된 값은 믿지 않는다: 퇴사일이 없거나 깨지면 null(새로 시작), 나머지 칸은 걸러서 기본값으로.
@@ -96,7 +109,7 @@ export function parseTrip(raw: string | null): Trip | null {
   } catch {
     return null;
   }
-  if (!v || typeof v !== "object" || typeof v.quitDate !== "string" || !DATE.test(v.quitDate)) return null;
+  if (!v || typeof v !== "object" || !isRealDate(v.quitDate)) return null;
   const purpose = (Object.keys(CATALOG) as PurposeId[]).find((p) => p === v.purpose) ?? "job";
   const quests = Array.isArray(v.quests)
     ? (v.quests as Quest[]).filter(
@@ -106,7 +119,7 @@ export function parseTrip(raw: string | null): Trip | null {
   const done: Record<string, string> = {};
   if (v.done && typeof v.done === "object")
     for (const [k, d] of Object.entries(v.done)) if (typeof d === "string") done[k] = d;
-  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.min(Math.floor(x), MAX_XP) : 0);
   return {
     quitDate: v.quitDate,
     purpose,
@@ -114,6 +127,6 @@ export function parseTrip(raw: string | null): Trip | null {
     quests,
     xp: num(v.xp),
     streak: num(v.streak),
-    lastActive: typeof v.lastActive === "string" && DATE.test(v.lastActive) ? v.lastActive : null,
+    lastActive: isRealDate(v.lastActive) ? v.lastActive : null,
   };
 }
