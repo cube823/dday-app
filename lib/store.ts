@@ -20,9 +20,18 @@ export function useStored<T>(key: string, parse: (raw: string | null) => T): T {
   return useMemo(() => parse(raw), [raw, parse]);
 }
 
+export const notify = () => listeners.forEach((l) => l());
+
+// 로그인 중이면 sync가 여기에 저장 예약을 건다
+let onWrite: (() => void) | null = null;
+export const setOnWrite = (f: (() => void) | null) => {
+  onWrite = f;
+};
+
 export function write(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
-  listeners.forEach((l) => l());
+  notify();
+  onWrite?.();
 }
 
 const noop = () => () => {};
