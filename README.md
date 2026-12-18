@@ -31,7 +31,9 @@
 npm install
 npm run dev     # http://localhost:3000
 npm test        # Vitest (lib/calc)
-npm run build
+npm run build   # 정적 사이트를 out/에 만든다
 ```
+
+배포: Cloudflare Pages가 main을 받아 `npm run build` → `out/`을 올린다.
 
 스택: Next.js 16 · React 19 · TypeScript · Tailwind 4 · Vitest
