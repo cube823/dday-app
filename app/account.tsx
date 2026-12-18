@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { enabled, signOut, useAccount } from "@/lib/sync";
+import { useSyncExternalStore } from "react";
+import { enabled, linkFailed, signOut, useAccount } from "@/lib/sync";
+
+const noop = () => () => {};
 
 const STATE = { idle: "", saving: "저장 중…", saved: "저장됨", error: "저장 실패" } as const;
 
 /** 헤더 오른쪽: 로그인 전엔 저장 링크, 로그인 뒤엔 계정과 저장 상태 */
 export function AccountBar() {
   const a = useAccount();
+  const expired = useSyncExternalStore(noop, linkFailed, () => false);
   if (!enabled) return null;
   if (!a.email)
     return (
       <Link href="/login" className="tag mono back">
-        계획 저장하기
+        {expired ? "로그인 링크가 만료됐어요 · 다시 받기" : "계획 저장하기"}
       </Link>
     );
   return (
