@@ -30,10 +30,20 @@
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # Vitest (lib/calc)
+npm test        # Vitest (lib)
 npm run build   # 정적 사이트를 out/에 만든다
 ```
 
 배포: Cloudflare Pages가 main을 받아 `npm run build` → `out/`을 올린다.
 
-스택: Next.js 16 · React 19 · TypeScript · Tailwind 4 · Vitest
+### 계획 저장 (Supabase, 선택)
+
+로그인 없이도 전부 쓸 수 있고, 입력은 브라우저 `localStorage`에 남는다. 저장하려면 이메일 링크로 로그인한다.
+
+1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행한다 (`plans` 표 + 본인 행만 읽고 쓰는 RLS)
+2. Authentication → URL Configuration: Site URL `https://dday-app.pages.dev`, Redirect URLs에 `https://dday-app.pages.dev/**`, `http://localhost:3000/**`
+3. `.env.example`을 `.env.local`로 복사해 URL·anon 키를 넣는다. Cloudflare Pages에도 같은 두 변수를 넣고 다시 배포한다
+
+동기화 규칙(`lib/sync.ts`): 로그인하면 서버에 계획이 있으면 내려받고, 없으면 이 브라우저 것을 올린다. 로그인 중 고친 것은 0.8초 뒤 올리고, 못 올렸으면 다음에 열 때 먼저 올린다. 로그아웃하면 이 브라우저의 계획을 지운다.
+
+스택: Next.js 16 · React 19 · TypeScript · Tailwind 4 · Vitest · Supabase

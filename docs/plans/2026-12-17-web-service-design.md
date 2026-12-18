@@ -40,7 +40,7 @@
 - `lib/timeline/`: 퇴사일 → 절차 항목과 마감일. 규칙은 `procedures.ts` 데이터 파일에 출처 URL·확인일과 함께
 - `lib/quests/`: 목적별 추천 퀘스트, XP·레벨(기존 앱 공식 계승)
 - `app/`: `/`(계산기), `/plan`, `/login`
-- Supabase 표(1차): `plans`(사용자당 1), `checklist_items`, `quests`, `profiles`. 모든 표 RLS로 본인 행만
+- Supabase 표(1차): `plans` 하나(사용자당 1행, `form`·`trip` jsonb — 브라우저 저장 모양 그대로). RLS로 본인 행만. 2026-12-18 변경: 표 4개로 나누면 화면 상태를 다시 조립해야 해서, 쿼리가 필요해질 때 나눈다. 로그인은 1차에 이메일 링크만
 
 ## 검증
 

@@ -7,7 +7,7 @@ const mono = IBM_Plex_Mono({ variable: "--font-mono", weight: ["500", "600"], su
 
 export const metadata: Metadata = {
   title: "D-Day — 언제 나갈 수 있을까",
-  description: "모은 돈·월급·지출로 퇴사 후 버틸 기간과 추천 퇴사일을 계산해요. 입력은 브라우저에만 저장돼요.",
+  description: "모은 돈·월급·지출로 퇴사 후 버틸 기간과 추천 퇴사일을 계산해요. 저장하기 전까지 입력은 브라우저에만 있어요.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

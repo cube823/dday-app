@@ -152,3 +152,12 @@ summary { cursor: pointer; color: var(--ink); font-size: 14px; }
 .add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .add .input { flex: 1; min-width: 200px; }
 .add select { appearance: none; }
+
+/* 계정·로그인 */
+.right { display: flex; align-items: center; gap: 14px; }
+.account { display: inline-flex; align-items: center; gap: 10px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+.linkish:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.narrow { max-width: 560px; }
+.login { display: grid; gap: 12px; margin-top: 8px; }
+.cta:disabled { opacity: .6; cursor: progress; }

@@ -7,6 +7,7 @@ import { isDate, parseForm, toPlan, type Form } from "@/lib/form";
 import { useStored, useToday, write } from "@/lib/store";
 import { newTrip, parseTrip } from "@/lib/quests/progress";
 import { useRouter } from "next/navigation";
+import { AccountBar, PrivacyNote } from "./account";
 import { Flip } from "./flip";
 
 const TARGETS = [6, 12, 18, 24];
@@ -40,7 +41,10 @@ export default function Calculator() {
     <main className="wrap">
       <header className="top">
         <span className="tag mono">DEPARTURES · 퇴사 출발 안내</span>
-        <span className="tag-mute mono">{today ? dateKo(today) : " "}</span>
+        <span className="right">
+          <AccountBar />
+          <span className="tag-mute mono">{today ? dateKo(today) : " "}</span>
+        </span>
       </header>
 
       <h1>언제 나갈 수 있을까</h1>
@@ -63,7 +67,7 @@ export default function Calculator() {
             </div>
           </div>
           <Money id="postIncome" label="퇴사 후 월 수입" hint="프리랜스·부업 등 예상 수입. 없으면 0" value={form.postIncome} onChange={(v) => save({ postIncome: v })} />
-          <p className="privacy">입력은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</p>
+          <PrivacyNote />
         </section>
 
         <section className="board" aria-live="polite" aria-labelledby="out-title">
