@@ -4,13 +4,14 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 import { notify, setOnWrite } from "./store";
 
-// 정적 사이트라 키는 빌드할 때 들어간다. 없으면 저장 기능을 숨기고 브라우저에만 둔다.
+// 정적 사이트라 키는 빌드할 때 들어간다. 로그인은 기본(implicit) 흐름: 메일 앱이 다른 브라우저로 링크를 열어도 로그인된다
+// 없으면 저장 기능을 숨기고 브라우저에만 둔다.
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 /** 화면 분기용. 서버 렌더와 브라우저가 같은 값을 본다 (supabase 객체는 브라우저에만 있다) */
 export const enabled = Boolean(url && anon);
 export const supabase =
-  enabled && typeof window !== "undefined" ? createClient(url!, anon!, { auth: { flowType: "pkce" } }) : null;
+  enabled && typeof window !== "undefined" ? createClient(url!, anon!) : null;
 
 const KEYS = { form: "dday:plan", trip: "dday:trip" } as const;
 const DIRTY = "dday:dirty"; // 로그인 중 고쳤는데 아직 못 올린 게 있다
@@ -67,6 +68,8 @@ function schedulePush() {
 async function start(session: Session) {
   if (!supabase || uid === session.user.id) return;
   uid = session.user.id;
+  // 서버 응답을 기다리는 사이에 고친 것도 dirty로 남겨 pull에 덮이지 않게 먼저 건다
+  setOnWrite(schedulePush);
   set({ email: session.user.email ?? null, state: "saving" });
   const { data, error } = await supabase.from("plans").select("form, trip").eq("user_id", uid).maybeSingle();
   if (error) return set({ state: "error" });
@@ -78,7 +81,6 @@ async function start(session: Session) {
     }
     notify();
   }
-  setOnWrite(schedulePush);
   if (act === "push") await push();
   else set({ state: "saved" });
 }

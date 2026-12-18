@@ -39,7 +39,7 @@ export default function Login() {
         </p>
       ) : sent ? (
         <p className="lede" role="status">
-          {email}로 로그인 링크를 보냈어요. <b>이 브라우저에서</b> 메일의 링크를 열면 지금까지 입력한 계획이 계정에 저장돼요.
+          {email}로 로그인 링크를 보냈어요. 메일의 링크를 열면 로그인돼요. 지금까지 입력한 계획을 옮기려면 <b>이 브라우저에서</b> 열어 주세요.
         </p>
       ) : (
         <>

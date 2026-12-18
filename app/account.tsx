@@ -18,7 +18,7 @@ export function AccountBar() {
   return (
     <span className="account tag-mute mono">
       <span aria-live="polite">{STATE[a.state]}</span>
-      <button type="button" className="linkish" onClick={() => signOut()} title={a.email}>
+      <button type="button" className="linkish" onClick={() => signOut()}>
         로그아웃
       </button>
     </span>
