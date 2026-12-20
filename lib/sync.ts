@@ -46,15 +46,18 @@ const put = (k: string, v: unknown) => (v == null ? localStorage.removeItem(k) :
 const clear = () => [FORM, TRIP, OWNER].forEach((k) => localStorage.removeItem(k));
 
 let uid: string | null = null;
+let ready = false; // 서버와 맞춘 뒤에만 올린다
+let failed = false; // 이 탭에서 처음 받기가 실패했다: 그사이 고친 걸 다음 받기가 덮지 않게 올린다
 let timer: ReturnType<typeof setTimeout> | undefined;
 let queue = Promise.resolve(); // 올리기는 한 줄로 세운다: 늦게 출발한 옛 내용이 새 내용을 덮지 않게
 
 function push() {
   const me = uid;
-  if (!supabase || !me) return queue;
+  if (!supabase || !me || !ready) return queue;
   set({ state: "saving" });
   return (queue = queue.then(async () => {
-    if (uid !== me) return; // 그사이 로그아웃: 비워진 사본을 올리면 서버 계획이 지워진다
+    // 그사이 로그아웃(이 탭이든 다른 탭이든): 비워진 사본을 올리면 서버 계획이 지워진다
+    if (uid !== me || localStorage.getItem(OWNER) !== me) return;
     const { error } = await supabase
       .from("plans")
       .upsert({ user_id: me, form: read(FORM), trip: read(TRIP), updated_at: new Date().toISOString() });
@@ -70,30 +73,42 @@ const schedule = () => {
 async function start(session: Session) {
   const me = session.user.id;
   if (!supabase || uid === me) return;
+  // 앞 계정의 예약된 올리기를 끊는다 (로그아웃 없이 계정이 바뀌는 경우)
+  clearTimeout(timer);
+  setOnWrite(null);
+  ready = false;
   uid = me;
-  const owner = localStorage.getItem(OWNER);
-  if (owner && owner !== me) clear(); // 다른 계정의 사본을 새 계정으로 옮기지 않는다
-  set({ email: session.user.email ?? null, state: "saving" });
-  const { data, error } = await supabase.from("plans").select("form, trip").eq("user_id", me).maybeSingle();
-  if (uid !== me) return; // 기다리는 사이 로그아웃
-  if (error) {
-    uid = null; // 새로고침이나 다음 인증 이벤트 때 다시 받는다
-    return set({ state: "error" });
+  try {
+    const owner = localStorage.getItem(OWNER);
+    if (owner && owner !== me) clear(); // 다른 계정의 사본을 새 계정으로 옮기지 않는다
+    set({ email: session.user.email ?? null, state: "saving" });
+    const { data, error } = await supabase.from("plans").select("form, trip").eq("user_id", me).maybeSingle();
+    if (uid !== me) return; // 기다리는 사이 로그아웃
+    if (error) throw error;
+    const onServer = Boolean(data?.form || data?.trip);
+    // 받기 실패 뒤라도 이 브라우저가 비어 있으면 받는다 (빈 사본을 올리면 서버 계획이 지워진다)
+    const pull = onServer && !(failed && (read(FORM) || read(TRIP)));
+    if (pull) {
+      put(FORM, data!.form);
+      put(TRIP, data!.trip);
+      notify();
+    }
+    localStorage.setItem(OWNER, me);
+    ready = true;
+    failed = false;
+    setOnWrite(schedule);
+    if (pull) set({ state: "saved" });
+    else await push(); // 가입할 때 옮기기, 또는 받기 실패 뒤 고친 것 올리기
+  } catch {
+    if (uid === me) uid = null; // 새로고침이나 다음 인증 이벤트 때 다시 받는다
+    failed = true;
+    set({ state: "error" });
   }
-  const onServer = Boolean(data?.form || data?.trip);
-  if (onServer) {
-    put(FORM, data!.form);
-    put(TRIP, data!.trip);
-    notify();
-  }
-  localStorage.setItem(OWNER, me);
-  setOnWrite(schedule);
-  if (onServer) set({ state: "saved" });
-  else await push(); // 가입할 때 옮기기
 }
 
 function stop() {
   uid = null;
+  ready = false;
   clearTimeout(timer);
   setOnWrite(null);
   clear(); // 서버에 있는 걸 브라우저에 남기지 않는다 (같은 브라우저를 다른 사람이 쓸 수 있다)
