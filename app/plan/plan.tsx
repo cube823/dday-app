@@ -24,6 +24,7 @@ import {
 import { PROCEDURES } from "@/lib/timeline/procedures";
 import { buildTimeline, type Urgency } from "@/lib/timeline/timeline";
 import { useStored, useToday, write } from "@/lib/store";
+import { AccountBar } from "../account";
 import { Flip } from "../flip";
 
 const TRIP = "dday:trip";
@@ -43,7 +44,10 @@ export default function PlanView() {
     <main className="wrap">
       <header className="top">
         <Link href="/" className="tag mono back">← 계산기</Link>
-        <span className="tag-mute mono">{dateKo(today)}</span>
+        <span className="right">
+          <AccountBar />
+          <span className="tag-mute mono">{dateKo(today)}</span>
+        </span>
       </header>
 
       <Hero trip={trip} today={today} form={form} save={save} />
